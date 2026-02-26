@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Invoice - PD Berkah Sabar</title>
+
+<style>
+body{
+    font-family:'Segoe UI',sans-serif;
+    background:#eef1f6;
+    margin:0;
+    padding:20px;
+}
+
+.container{
+    max-width:900px;
+    margin:auto;
+}
+
+/* ================= FORM ================= */
+.form-box{
+    background:white;
+    padding:25px;
+    border-radius:12px;
+    box-shadow:0 8px 25px rgba(0,0,0,0.08);
+    margin-bottom:40px;
+}
+
+.form-group{
+    display:flex;
+    flex-direction:column;
+    margin-bottom:12px;
+}
+
+input, select{
+    padding:12px;
+    border-radius:8px;
+    border:1px solid #ccc;
+    font-size:14px;
+}
+
+button{
+    padding:12px;
+    background:#1e3a8a;
+    color:white;
+    border:none;
+    border-radius:8px;
+    font-weight:bold;
+    cursor:pointer;
+    margin-top:5px;
+}
+
+button:hover{
+    background:#142866;
+}
+
+/* ================= PREVIEW ================= */
+#previewTable{
+    width:100%;
+    border-collapse:collapse;
+    margin-top:10px;
+}
+
+#previewTable th{
+    background:#1e3a8a;
+    color:white;
+}
+
+#previewTable th, #previewTable td{
+    padding:8px;
+    border:1px solid #ddd;
+    text-align:center;
+}
+
+/* ================= INVOICE ================= */
+.invoice{
+    background:white;
+    padding:40px;
+    border-radius:8px;
+}
+
+.header{
+    display:flex;
+    justify-content:space-between;
+}
+
+.logo img{
+    width:180px;
+}
+
+.company-info{
+    font-size:13px;
+    margin-top:5px;
+}
+
+.invoice-table{
+    width:100%;
+    border-collapse:collapse;
+    margin-top:20px;
+}
+
+.invoice-table th{
+    background:#000;
+    color:white;
+}
+
+.invoice-table th,
+.invoice-table td{
+    border:1px solid #000;
+    padding:8px;
+    text-align:center;
+}
+
+.summary{
+    width:300px;
+    margin-left:auto;
+    margin-top:20px;
+}
+
+.summary td{
+    padding:6px;
+}
+
+.signature-section{
+    display:flex;
+    justify-content:space-between;
+    margin-top:60px;
+}
+
+.signature img{
+    max-width:120px;
+    max-height:70px;
+    object-fit:contain;
+}
+
+/* ================= BANK BOX ================= */
+.bank-box{
+    margin-top:40px;
+    border:2px solid #000;
+    border-radius:25px;
+    padding:20px 10px;
+}
+
+.bank-grid{
+    display:grid;
+    grid-template-columns:repeat(4,1fr);
+    text-align:center;
+    font-size:14px;
+}
+
+.bank-title{
+    font-weight:bold;
+    margin-bottom:5px;
+}
+
+/* ================= PRINT ================= */
+@media print{
+    body{
+        background:white;
+        padding:0;
+    }
+
+    .form-box{
+        display:none;
+    }
+
+    button{
+        display:none;
+    }
+
+    .invoice{
+        box-shadow:none;
+        margin:0;
+        padding:20px;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<!-- ================= FORM ================= -->
+<div class="form-box">
+<h3>FORM INVOICE SUPPLIER</h3>
+
+<div class="form-group">
+<label>Kepada Yth:</label>
+<input type="text" id="kepada">
+</div>
+
+<div class="form-group">
+<label>Nama Barang:</label>
+<input type="text" id="namaBarang">
+</div>
+
+<div class="form-group">
+<label>Qty:</label>
+<input type="number" id="qty">
+</div>
+
+<div class="form-group">
+<label>Satuan:</label>
+<select id="satuan">
+<option>Kg</option>
+<option>Pack</option>
+<option>Pcs</option>
+<option>Dus</option>
+<option>Karung</option>
+</select>
+</div>
+
+<div class="form-group">
+<label>Harga Satuan:</label>
+<input type="number" id="harga">
+</div>
+
+<button onclick="tambahItem()">Tambah Barang</button>
+
+<h4>Daftar Barang</h4>
+<table id="previewTable">
+<thead>
+<tr>
+<th>Qty</th>
+<th>Nama</th>
+<th>Satuan</th>
+<th>Harga</th>
+<th>Total</th>
+<th>Hapus</th>
+</tr>
+</thead>
+<tbody></tbody>
+</table>
+
+<br>
+
+<div class="form-group">
+<label>Bayar:</label>
+<input type="number" id="bayar">
+</div>
+
+<div class="form-group">
+<label>Upload Tanda Tangan:</label>
+<input type="file" id="ttdUpload" accept="image/*">
+</div>
+
+<button onclick="generateInvoice()">Generate Invoice</button>
+<button onclick="printInvoice()" style="background:#16a34a;">Print Invoice</button>
+
+</div>
+
+<div id="hasilInvoice"></div>
+
+</div>
+
+<script>
+let items=[];
+let ttdImage="";
+let currentInvoice="";
+
+document.getElementById("ttdUpload").addEventListener("change",function(e){
+    const reader=new FileReader();
+    reader.onload=function(){
+        ttdImage=reader.result;
+    }
+    reader.readAsDataURL(e.target.files[0]);
+});
+
+function tambahItem(){
+    let nama=document.getElementById("namaBarang").value;
+    let qty=parseInt(document.getElementById("qty").value);
+    let satuan=document.getElementById("satuan").value;
+    let harga=parseInt(document.getElementById("harga").value);
+
+    if(!nama||!qty||!harga){
+        alert("Lengkapi data!");
+        return;
+    }
+
+    let total=qty*harga;
+    items.push({nama,qty,satuan,harga,total});
+    renderPreview();
+
+    document.getElementById("namaBarang").value="";
+    document.getElementById("qty").value="";
+    document.getElementById("harga").value="";
+}
+
+function renderPreview(){
+    let tbody=document.querySelector("#previewTable tbody");
+    tbody.innerHTML="";
+    items.forEach((item,index)=>{
+        tbody.innerHTML+=`
+        <tr>
+            <td>${item.qty}</td>
+            <td>${item.nama}</td>
+            <td>${item.satuan}</td>
+            <td>Rp ${item.harga.toLocaleString()}</td>
+            <td>Rp ${item.total.toLocaleString()}</td>
+            <td><button onclick="hapusItem(${index})">X</button></td>
+        </tr>`;
+    });
+}
+
+function hapusItem(index){
+    items.splice(index,1);
+    renderPreview();
+}
+
+function generateInvoice(){
+
+    if(items.length===0){
+        alert("Belum ada barang!");
+        return;
+    }
+
+    let kepada=document.getElementById("kepada").value;
+    let bayar=parseInt(document.getElementById("bayar").value)||0;
+    let subtotal=items.reduce((a,b)=>a+b.total,0);
+    let sisa=bayar-subtotal;
+    let tanggal=new Date().toLocaleDateString("id-ID");
+
+    currentInvoice="INV-"+Date.now();
+
+    let html=`
+    <div class="invoice">
+
+        <div class="header">
+            <div>
+                <div class="logo">
+                    <img src="logo.png">
+                </div>
+                <div class="company-info">
+                PD Berkah Sabar<br>
+                Pasar Kanoman Cirebon<br>
+                WA: 085200475568
+                </div>
+            </div>
+            <div>
+                <h3>INVOICE</h3>
+                No: ${currentInvoice}<br>
+                Tanggal: ${tanggal}
+            </div>
+        </div>
+
+        <hr>
+
+        <b>Kepada Yth:</b> ${kepada}
+
+        <table class="invoice-table">
+        <tr>
+            <th>Banyaknya</th>
+            <th>Nama Barang</th>
+            <th>Harga Satuan</th>
+            <th>Jumlah</th>
+        </tr>`;
+
+    items.forEach(i=>{
+        html+=`
+        <tr>
+            <td>${i.qty} ${i.satuan}</td>
+            <td>${i.nama}</td>
+            <td>Rp ${i.harga.toLocaleString()}</td>
+            <td>Rp ${i.total.toLocaleString()}</td>
+        </tr>`;
+    });
+
+    html+=`
+        </table>
+
+        <table class="summary">
+            <tr><td>Jumlah</td><td>Rp ${subtotal.toLocaleString()}</td></tr>
+            <tr><td>Bayar</td><td>Rp ${bayar.toLocaleString()}</td></tr>
+            <tr><td>Sisa</td><td>Rp ${Math.abs(sisa).toLocaleString()}</td></tr>
+        </table>
+
+        <div class="signature-section">
+            <div>
+                Tanda Terima<br><br><br>
+                ____________________
+            </div>
+            <div>
+                Hormat Kami<br><br>
+                ${ttdImage?`<img src="${ttdImage}">`:"<br><br><br>"}
+                <br>____________________
+            </div>
+        </div>
+
+        <div class="bank-box">
+            <div class="bank-grid">
+                <div>
+                    <div class="bank-title">BCA</div>
+                    Fiesta Widyatriastianti<br>
+                    1342623977
+                </div>
+                <div>
+                    <div class="bank-title">Mandiri</div>
+                    Anggi Wahyu<br>
+                    1340010939170
+                </div>
+                <div>
+                    <div class="bank-title">BSI</div>
+                    Fiesta Widyatriastianti<br>
+                    7148732803
+                </div>
+                <div>
+                    <div class="bank-title">BRI</div>
+                    Fiesta Widyatriastianti<br>
+                    040601001692569
+                </div>
+            </div>
+        </div>
+
+    </div>
+    `;
+
+    document.getElementById("hasilInvoice").innerHTML=html;
+}
+
+function printInvoice(){
+    if(!currentInvoice){
+        alert("Generate invoice dulu!");
+        return;
+    }
+    window.print();
+}
+</script>
+
+</body>
+</html>
